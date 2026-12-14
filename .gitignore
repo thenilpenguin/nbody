@@ -1,0 +1,26 @@
+# Compiled project binary (default `odin build .` output)
+/nbody
+
+# Odin build outputs and artifacts
+*.bin
+*.exe
+*.out
+*.o
+*.obj
+*.pdb
+*.ilk
+*.dSYM/
+*.so
+*.dylib
+*.dll
+*.a
+*.lib
+*.wasm
+*.ll
+*.odin-doc
+/build/
+
+# Emacs temp/lock files
+*~
+\#*#
+.#*
