@@ -1,0 +1,3 @@
+[tools]
+odin = "dev-2026-12"
+ols = { version = "dev-2026-12", rename_exe = { "odinfmt-*" = "odinfmt", "ols-*" = "ols" } }

@@ -3,7 +3,7 @@ ODIN_FLAGS := -error-pos-style:unix
 .PHONY: build run
 
 build:
-	odin build . $(ODIN_FLAGS)
+	odin build src $(ODIN_FLAGS)
 
 run:
-	odin run . $(ODIN_FLAGS)
+	odin run src $(ODIN_FLAGS)
