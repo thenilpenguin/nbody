@@ -7,7 +7,7 @@ main :: proc() {
 	defer free_memory_tracker(track)
 	context.allocator = mem.tracking_allocator(track)
 
-	g := game_init({w = 1440, h = 960})
+	g := game_init({w = WINDOW_WIDTH, h = WINDOW_HEIGHT})
 	defer game_free(g)
 
 	for g.status != .Exit {

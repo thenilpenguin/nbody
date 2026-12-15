@@ -8,39 +8,60 @@ sys_render :: proc(g: ^Game) {
 
 	rl.BeginMode2D(g.camera)
 
-	for i in 0 ..< g.world.entities_count {
-		sig := g.world.entities[i].sig
+	for i in 0 ..< g.entities_count {
+		sig := g.entities[i].sig
 		if sig == {} {
 			continue
 		}
 
 		if .Star in sig {
-			pos := sys_render_entity_pos(g, i)
-			rl.DrawCircleV(rl_from_vec2(pos), f32(g.world.entities[i].radius), rl.GOLD)
+			pos := g.entities[i].pos
+			rl.DrawCircleV(utils_rl_from_vec2(pos), f32(g.entities[i].radius), rl.GOLD)
 		}
 
 		if .Ring in sig {
-			ring := g.world.entities[i].ring
+			ring := g.entities[i].ring
 			assert(entity_is_alive(g, ring.parent_star), "ring parent star must be alive")
-			center := sys_render_entity_pos(g, ring.parent_star.idx)
-			rl.DrawCircleLinesV(rl_from_vec2(center), f32(ring.orbital_radius), rl.SKYBLUE)
+			center := utils_rl_from_vec2(g.entities[ring.parent_star.idx].pos)
+			rl.DrawCircleLinesV(center, f32(ring.orbital_radius), rl.SKYBLUE)
+			if ring.band_width > 0 {
+				band_color := rl.Fade(rl.SKYBLUE, 0.45)
+				half_band := f32(ring.band_width * 0.5)
+				rl.DrawCircleLinesV(center, f32(ring.orbital_radius) - half_band, band_color)
+				rl.DrawCircleLinesV(center, f32(ring.orbital_radius) + half_band, band_color)
+			}
 		}
 
 		if .Body in sig {
-			pos := sys_render_entity_pos(g, i)
-			rl.DrawCircleV(rl_from_vec2(pos), f32(g.world.entities[i].radius), rl.RAYWHITE)
+			pos := g.entities[i].pos
+			def := body_def(g.entities[i].body.tier)
+			rl.DrawCircleV(utils_rl_from_vec2(pos), f32(g.entities[i].radius), def.color)
 		}
+	}
+
+	if g.launcher.aiming {
+		sys_render_launcher(g)
 	}
 
 	rl.EndMode2D()
 	rl.EndDrawing()
 }
 
-sys_render_entity_pos :: proc(g: ^Game, idx: u32) -> Vec2 {
-	pos := g.world.entities[idx].pos
-	if .Physics in g.world.entities[idx].sig {
-		prev := g.world.entities[idx].prev_pos
-		return prev + (pos - prev) * g.world.clock.alpha
+sys_render_launcher :: proc(g: ^Game) {
+	def := body_def(g.launcher.selected_tier)
+	origin := utils_rl_from_vec2(g.launcher.origin)
+	drag := utils_rl_from_vec2(g.launcher.drag_pos)
+
+	rl.DrawCircleV(origin, f32(def.radius), rl.Fade(def.color, 0.5))
+	rl.DrawLineEx(origin, drag, 1.5 / g.camera.zoom, rl.GRAY)
+
+	preview := launcher_preview_trajectory(g)
+	if preview.count == 0 {
+		return
 	}
-	return pos
+
+	dot_radius := 2.5 / g.camera.zoom
+	for i in 0 ..< preview.count {
+		rl.DrawCircleV(utils_rl_from_vec2(preview.points[i]), dot_radius, rl.LIME)
+	}
 }

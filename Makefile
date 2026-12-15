@@ -1,6 +1,6 @@
 ODIN_FLAGS := -error-pos-style:unix
 
-.PHONY: build run test
+.PHONY: build run test format verify
 
 build:
 	odin build src $(ODIN_FLAGS)
@@ -10,3 +10,8 @@ run:
 
 test:
 	odin test src $(ODIN_FLAGS)
+
+format:
+	odinfmt -w src
+
+verify: build test format

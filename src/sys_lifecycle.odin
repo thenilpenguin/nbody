@@ -1,12 +1,12 @@
 package main
 
 sys_lifecycle :: proc(g: ^Game) {
-	if g.world.lifecycle_events_count == 0 {
+	if g.lifecycle_events_count == 0 {
 		return
 	}
 
-	for i in 0 ..< g.world.lifecycle_events_count {
-		switch ev in g.world.lifecycle_events[i] {
+	for i in 0 ..< g.lifecycle_events_count {
+		switch ev in g.lifecycle_events[i] {
 		case Event_CreateEntity:
 			entity_create(g, ev.entity)
 		case Event_DestroyEntity:
@@ -14,5 +14,5 @@ sys_lifecycle :: proc(g: ^Game) {
 		}
 	}
 
-	g.world.lifecycle_events_count = 0
+	g.lifecycle_events_count = 0
 }

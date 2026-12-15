@@ -4,10 +4,10 @@ import "core:math"
 import rl "vendor:raylib"
 
 camera_init :: proc(g: ^Game) {
-	g.camera = rl.Camera2D{
+	g.camera = rl.Camera2D {
 		offset = rl.Vector2{f32(rl.GetScreenWidth()) * 0.5, f32(rl.GetScreenHeight()) * 0.5},
 		target = rl.Vector2{0, 0},
-		zoom   = 1.0,
+		zoom   = CAMERA_ZOOM_DEFAULT,
 	}
 }
 

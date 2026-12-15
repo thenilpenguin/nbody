@@ -13,7 +13,9 @@ drift, flagging divergences to update the doc (after confirming) or the code.
 ## Odin Reference
 
 For questions about Odin syntax, standard library APIs, compiler behavior, or
-vendor bindings, always look directly at the Odin source code in `odin/`
+vendor bindings, always look directly at the Odin source code in `odin/`. If you
+are in a worktree, the submodule might not be present, fallback to the main
+repo.
 
 ## General guidelines
 
@@ -26,8 +28,11 @@ vendor bindings, always look directly at the Odin source code in `odin/`
   contain other methods, only called internally.
 - Pass around only a pointer to g (^Game) to every function that relies on
   anything stored inside g.
+- No dynamic allocations unless necessary. This is a small game, so allocate
+  everything beforehand.
 - Project uses jj for version management. I prefer atomic small commits or
   changesets for me to review.
+- Always run `make verify` after any changes (runs build, test, and format).
 
 ## Testing
 
