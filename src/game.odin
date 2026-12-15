@@ -9,11 +9,9 @@ Game_Status :: enum {
 }
 
 Game :: struct {
-	entities_count:      u64,
-	entities:            #soa[MAX_ENTITIES]Entity,
-	free_entities_count: u64,
-	free_entities:       [MAX_ENTITIES]Entity_Id,
-	status:              Game_Status,
+	world:  World,
+	status: Game_Status,
+	camera: rl.Camera2D,
 }
 
 Game_InitParams :: struct {
@@ -26,9 +24,10 @@ game_init :: proc(params: Game_InitParams) -> ^Game {
 	rl.SetConfigFlags({.MSAA_4X_HINT, .WINDOW_UNDECORATED})
 	rl.InitWindow(params.w, params.h, "nbody")
 	rl.SetExitKey(.KEY_NULL)
-	rl.HideCursor()
 
 	g := new(Game)
+	world_init(g)
+	camera_init(g)
 
 	return g
 }
@@ -39,9 +38,9 @@ game_free :: proc(g: ^Game) {
 }
 
 game_run :: proc(g: ^Game) {
-	rl.BeginDrawing()
-	rl.ClearBackground(rl.BLACK)
-	rl.EndDrawing()
+	sys_input(g)
+	world_step_frame(g, f64(rl.GetFrameTime()))
+	sys_render(g)
 
 	if rl.WindowShouldClose() {
 		g.status = .Exit
