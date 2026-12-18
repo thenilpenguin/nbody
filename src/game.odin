@@ -42,35 +42,39 @@ game_init :: proc(params: Game_InitParams) -> ^Game {
 }
 
 game_init_state :: proc(g: ^Game) {
-	star := entity_create(
+	star := entity_create(g)
+	entity_add_physics(
 		g,
-		Entity {
-			sig = {.Star},
+		star,
+		Physics_Component {
 			pos = {0, 0},
 			mass = STAR_SHIFT1_MASS,
 			radius = STAR_RADIUS,
-			star = Star_Component {
-				reserve = STAR_SHIFT1_RESERVE,
-				max_reserve = STAR_SHIFT1_RESERVE,
-				rpm = STAR_SHIFT1_OMEGA,
-				max_rpm = STAR_SHIFT1_OMEGA,
-			},
+			fixed = true,
+		},
+	)
+	entity_add_star(
+		g,
+		star,
+		Star_Component {
+			reserve = STAR_SHIFT1_RESERVE,
+			max_reserve = STAR_SHIFT1_RESERVE,
+			rpm = STAR_SHIFT1_OMEGA,
+			max_rpm = STAR_SHIFT1_OMEGA,
 		},
 	)
 	g.stars[g.stars_count] = star.idx
 	g.stars_count += 1
 
-	entity_create(
+	ring := entity_create(g)
+	entity_add_ring(
 		g,
-		Entity {
-			sig = {.Ring},
-			pos = {0, 0},
-			ring = Ring_Component {
-				parent_star = star,
-				orbital_radius = RING_RADIUS,
-				band_width = RING_WIDTH,
-				drag_tuning = 0.5,
-			},
+		ring,
+		Ring_Component {
+			parent_star = star,
+			orbital_radius = RING_RADIUS,
+			band_width = RING_WIDTH,
+			drag_tuning = 0.5,
 		},
 	)
 }

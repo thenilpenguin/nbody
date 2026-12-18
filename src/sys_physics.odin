@@ -9,7 +9,7 @@ sys_physics :: proc(g: ^Game) {
 
 	// Pass 1: compute gravitational acceleration a(t) from start-of-frame positions.
 	for i in 0 ..< count {
-		if .Physics not_in g.entities[i].sig {
+		if .Physics not_in g.entities[i].sig || g.entities[i].physics.fixed {
 			continue
 		}
 		sys_physics_apply_gravity(g, i)
@@ -17,15 +17,15 @@ sys_physics :: proc(g: ^Game) {
 
 	// Pass 2: advance velocity and position (Semi-Implicit Euler), collide, and cull.
 	for i in 0 ..< count {
-		if .Physics not_in g.entities[i].sig {
+		if .Physics not_in g.entities[i].sig || g.entities[i].physics.fixed {
 			continue
 		}
 
-		pos := g.entities[i].pos
-		vel := g.entities[i].vel + g.entities[i].acc * g.dt
+		pos := g.entities[i].physics.pos
+		vel := g.entities[i].physics.vel + g.entities[i].physics.acc * g.dt
 		new_pos := pos + vel * g.dt
-		g.entities[i].vel = vel
-		g.entities[i].pos = new_pos
+		g.entities[i].physics.vel = vel
+		g.entities[i].physics.pos = new_pos
 
 		hits := sys_physics_check_collision(g, i)
 		if .Star in hits || utils_physics_out_of_bounds(new_pos) {
@@ -35,7 +35,7 @@ sys_physics :: proc(g: ^Game) {
 }
 
 sys_physics_apply_gravity :: proc(g: ^Game, self_idx: u32) {
-	pos := g.entities[self_idx].pos
+	pos := g.entities[self_idx].physics.pos
 	acc := Vec2{0, 0}
 
 	for j in 0 ..< g.entities_count {
@@ -44,34 +44,28 @@ sys_physics_apply_gravity :: proc(g: ^Game, self_idx: u32) {
 		}
 
 		sig := g.entities[j].sig
-		if sig == {} {
+		if .Physics not_in sig {
 			continue
 		}
 
-		is_star := .Star in sig
-		is_physics := .Physics in sig
-		if !is_star && !is_physics {
-			continue
-		}
-
-		delta := g.entities[j].pos - pos
+		delta := g.entities[j].physics.pos - pos
 		dist_sq := linalg.dot(delta, delta)
-		if is_star {
+		if .Star in sig {
 			assert(dist_sq > 0.0, "body position coincides with star center")
 		} else if dist_sq <= 1e-12 {
 			continue
 		}
 
 		dist := math.sqrt(dist_sq)
-		acc += delta * (GRAVITY_G * g.entities[j].mass / (dist_sq * dist))
+		acc += delta * (GRAVITY_G * g.entities[j].physics.mass / (dist_sq * dist))
 	}
 
-	g.entities[self_idx].acc = acc
+	g.entities[self_idx].physics.acc = acc
 }
 
 sys_physics_check_collision :: proc(g: ^Game, entity_id: u32) -> Entity_Signature {
-	pos := g.entities[entity_id].pos
-	radius := g.entities[entity_id].radius
+	pos := g.entities[entity_id].physics.pos
+	radius := g.entities[entity_id].physics.radius
 	hits: Entity_Signature
 
 	for j in 0 ..< g.entities_count {
@@ -79,12 +73,12 @@ sys_physics_check_collision :: proc(g: ^Game, entity_id: u32) -> Entity_Signatur
 			continue
 		}
 		sig := g.entities[j].sig
-		if sig & {.Star, .Body, .Physics} == {} {
+		if .Physics not_in sig {
 			continue
 		}
 
-		delta := pos - g.entities[j].pos
-		hit_r := g.entities[j].radius + radius
+		delta := pos - g.entities[j].physics.pos
+		hit_r := g.entities[j].physics.radius + radius
 		if linalg.dot(delta, delta) <= hit_r * hit_r {
 			hits += sig
 		}

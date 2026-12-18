@@ -15,14 +15,19 @@ sys_render :: proc(g: ^Game) {
 		}
 
 		if .Star in sig {
-			pos := g.entities[i].pos
-			rl.DrawCircleV(utils_rl_from_vec2(pos), f32(g.entities[i].radius), rl.GOLD)
+			assert(.Physics in sig, "star must have physics component")
+			pos := g.entities[i].physics.pos
+			rl.DrawCircleV(utils_rl_from_vec2(pos), f32(g.entities[i].physics.radius), rl.GOLD)
 		}
 
 		if .Ring in sig {
 			ring := g.entities[i].ring
 			assert(entity_is_alive(g, ring.parent_star), "ring parent star must be alive")
-			center := utils_rl_from_vec2(g.entities[ring.parent_star.idx].pos)
+			assert(
+				.Physics in g.entities[ring.parent_star.idx].sig,
+				"ring parent star must have physics component",
+			)
+			center := utils_rl_from_vec2(g.entities[ring.parent_star.idx].physics.pos)
 			rl.DrawCircleLinesV(center, f32(ring.orbital_radius), rl.SKYBLUE)
 			if ring.band_width > 0 {
 				band_color := rl.Fade(rl.SKYBLUE, 0.45)
@@ -33,9 +38,10 @@ sys_render :: proc(g: ^Game) {
 		}
 
 		if .Body in sig {
-			pos := g.entities[i].pos
+			assert(.Physics in sig, "body must have physics component")
+			pos := g.entities[i].physics.pos
 			def := body_def(g.entities[i].body.tier)
-			rl.DrawCircleV(utils_rl_from_vec2(pos), f32(g.entities[i].radius), def.color)
+			rl.DrawCircleV(utils_rl_from_vec2(pos), f32(g.entities[i].physics.radius), def.color)
 		}
 	}
 

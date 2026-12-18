@@ -19,8 +19,8 @@ launcher_can_spawn_at :: proc(g: ^Game, pos: Vec2) -> bool {
 	body_r := body_def(g.launcher.selected_tier).radius
 	for s in 0 ..< g.stars_count {
 		star_idx := g.stars[s]
-		delta := pos - g.entities[star_idx].pos
-		min_r := g.entities[star_idx].radius + body_r
+		delta := pos - g.entities[star_idx].physics.pos
+		min_r := g.entities[star_idx].physics.radius + body_r
 		if linalg.dot(delta, delta) <= min_r * min_r {
 			return false
 		}
@@ -73,11 +73,11 @@ launcher_preview_trajectory :: proc(g: ^Game) -> Launcher_Preview {
 		acc := Vec2{0, 0}
 		for s in 0 ..< g.stars_count {
 			star_idx := g.stars[s]
-			delta := g.entities[star_idx].pos - pos
+			delta := g.entities[star_idx].physics.pos - pos
 			dist_sq := linalg.dot(delta, delta)
 			assert(dist_sq > 0.0, "body position coincides with star center")
 			dist := math.sqrt(dist_sq)
-			acc += delta * (GRAVITY_G * g.entities[star_idx].mass / (dist_sq * dist))
+			acc += delta * (GRAVITY_G * g.entities[star_idx].physics.mass / (dist_sq * dist))
 		}
 
 		vel += acc * LAUNCH_PREVIEW_DT
@@ -86,8 +86,8 @@ launcher_preview_trajectory :: proc(g: ^Game) -> Launcher_Preview {
 		impacted := false
 		for s in 0 ..< g.stars_count {
 			star_idx := g.stars[s]
-			delta := pos - g.entities[star_idx].pos
-			hit_r := g.entities[star_idx].radius + radius
+			delta := pos - g.entities[star_idx].physics.pos
+			hit_r := g.entities[star_idx].physics.radius + radius
 			if linalg.dot(delta, delta) <= hit_r * hit_r {
 				impacted = true
 				break

@@ -15,6 +15,15 @@ Body_Tier :: enum {
 	Comet,
 }
 
+Physics_Component :: struct {
+	pos:    Vec2,
+	vel:    Vec2,
+	acc:    Vec2,
+	mass:   f64,
+	radius: f64,
+	fixed:  bool,
+}
+
 Star_Component :: struct {
 	reserve:         f64,
 	max_reserve:     f64,
@@ -39,14 +48,11 @@ Ring_Component :: struct {
 }
 
 Entity :: struct {
-	sig:    Entity_Signature,
-	gen:    u32,
-	pos:    Vec2,
-	vel:    Vec2,
-	acc:    Vec2,
-	mass:   f64,
-	radius: f64,
-	star:   Star_Component,
-	body:   Body_Component,
-	ring:   Ring_Component,
+	alive:   bool,
+	sig:     Entity_Signature,
+	gen:     u32,
+	physics: Physics_Component,
+	star:    Star_Component,
+	body:    Body_Component,
+	ring:    Ring_Component,
 }

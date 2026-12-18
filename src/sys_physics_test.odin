@@ -14,14 +14,8 @@ test_sys_physics_circular_orbit_conserves_radius_and_energy :: proc(t: ^testing.
 	g.dt = 1.0 / 120.0
 	r0 := 6.0
 	v0 := math.sqrt(GRAVITY_G * STAR_SHIFT1_MASS / r0)
-	body_spawn(g, .Comet, {r0, 0.0}, {0.0, v0})
-	sys_lifecycle(g)
-
-	idx := g.entities_count - 1
-	h := Entity_Handle {
-		idx = idx,
-		gen = g.entities[idx].gen,
-	}
+	h := body_spawn(g, .Comet, {r0, 0.0}, {0.0, v0})
+	idx := h.idx
 	e0 := 0.5 * v0 * v0 - GRAVITY_G * STAR_SHIFT1_MASS / r0
 
 	max_dr := 0.0
@@ -29,8 +23,8 @@ test_sys_physics_circular_orbit_conserves_radius_and_energy :: proc(t: ^testing.
 	for _ in 0 ..< 1600 {
 		sys_physics(g)
 		sys_lifecycle(g)
-		pos := g.entities[idx].pos
-		vel := g.entities[idx].vel
+		pos := g.entities[idx].physics.pos
+		vel := g.entities[idx].physics.vel
 		r := linalg.length(pos)
 		e := 0.5 * linalg.dot(vel, vel) - GRAVITY_G * STAR_SHIFT1_MASS / r
 		max_dr = max(max_dr, math.abs(r - r0))
@@ -38,6 +32,7 @@ test_sys_physics_circular_orbit_conserves_radius_and_energy :: proc(t: ^testing.
 	}
 
 	testing.expect(t, entity_is_alive(g, h), "orbiting comet should remain alive")
+	testing.expect_value(t, g.entities[g.stars[0]].physics.pos, Vec2{0.0, 0.0})
 	testing.expect(t, max_dr < 2e-2, "circular orbit radius should stay bounded")
 	testing.expect(t, max_de < 2e-4, "specific orbital energy should stay bounded")
 }
@@ -50,14 +45,7 @@ test_sys_physics_star_impact_destroys_body :: proc(t: ^testing.T) {
 	game_init_state(g)
 	g.dt = 1.0 / 120.0
 	initial_alive := utils_test_active_entity_count(g)
-	body_spawn(g, .Comet, {2.0, 0.0}, {0.0, 0.0})
-	sys_lifecycle(g)
-
-	idx := g.entities_count - 1
-	h := Entity_Handle {
-		idx = idx,
-		gen = g.entities[idx].gen,
-	}
+	h := body_spawn(g, .Comet, {2.0, 0.0}, {0.0, 0.0})
 
 	for _ in 0 ..< 500 {
 		sys_physics(g)
@@ -81,19 +69,9 @@ test_sys_physics_out_of_bounds_culling :: proc(t: ^testing.T) {
 	game_init_state(g)
 	g.dt = 1.0 / 120.0
 	// Bound, inbound body already past OUT_OF_BOUNDS_RADIUS must still be culled.
-	body_spawn(g, .Comet, {36.5, 0.0}, {-0.1, 0.0})
+	bound_outside := body_spawn(g, .Comet, {36.5, 0.0}, {-0.1, 0.0})
 	// Fast, unbound body still inside OUT_OF_BOUNDS_RADIUS must survive.
-	body_spawn(g, .Comet, {30.0, 0.0}, {10.0, 0.0})
-	sys_lifecycle(g)
-
-	bound_outside := Entity_Handle {
-		idx = g.entities_count - 2,
-		gen = g.entities[g.entities_count - 2].gen,
-	}
-	fast_inside := Entity_Handle {
-		idx = g.entities_count - 1,
-		gen = g.entities[g.entities_count - 1].gen,
-	}
+	fast_inside := body_spawn(g, .Comet, {30.0, 0.0}, {10.0, 0.0})
 
 	for _ in 0 ..< 10 {
 		sys_physics(g)
@@ -112,7 +90,7 @@ test_sys_physics_out_of_bounds_culling :: proc(t: ^testing.T) {
 	)
 	testing.expect(
 		t,
-		linalg.length(g.entities[fast_inside.idx].pos) <= OUT_OF_BOUNDS_RADIUS,
+		linalg.length(g.entities[fast_inside.idx].physics.pos) <= OUT_OF_BOUNDS_RADIUS,
 		"surviving body should still be inside bounds",
 	)
 
@@ -121,12 +99,7 @@ test_sys_physics_out_of_bounds_culling :: proc(t: ^testing.T) {
 	defer free(g_starless)
 	g_starless.dt = 1.0 / 120.0
 
-	body_spawn(g_starless, .Comet, {36.1, 0.0}, {0.0, 0.0})
-	sys_lifecycle(g_starless)
-	outside_starless := Entity_Handle {
-		idx = g_starless.entities_count - 1,
-		gen = g_starless.entities[g_starless.entities_count - 1].gen,
-	}
+	outside_starless := body_spawn(g_starless, .Comet, {36.1, 0.0}, {0.0, 0.0})
 	sys_physics(g_starless)
 	sys_lifecycle(g_starless)
 	testing.expect(
@@ -135,13 +108,7 @@ test_sys_physics_out_of_bounds_culling :: proc(t: ^testing.T) {
 		"body past OUT_OF_BOUNDS_RADIUS should be culled without any star",
 	)
 
-	body_spawn(g_starless, .Comet, {36.0, 0.0}, {0.0, 0.0})
-	sys_lifecycle(g_starless)
-	boundary_idx := g_starless.entities_count - 1
-	boundary_starless := Entity_Handle {
-		idx = boundary_idx,
-		gen = g_starless.entities[boundary_idx].gen,
-	}
+	boundary_starless := body_spawn(g_starless, .Comet, {36.0, 0.0}, {0.0, 0.0})
 	sys_physics(g_starless)
 	sys_lifecycle(g_starless)
 	testing.expect(
@@ -168,26 +135,16 @@ test_sys_physics_two_body_nbody_gravity :: proc(t: ^testing.T) {
 	v1 := Vec2{0.0, -v_rel * (m2 / total_mass)}
 	v2 := Vec2{0.0, v_rel * (m1 / total_mass)}
 
-	entity_queue_create(
-		g,
-		Entity{sig = {.Physics, .Body}, pos = p1, vel = v1, mass = m1, radius = 0.15},
-	)
-	entity_queue_create(
-		g,
-		Entity{sig = {.Physics, .Body}, pos = p2, vel = v2, mass = m2, radius = 0.15},
-	)
-	sys_lifecycle(g)
+	h1 := entity_create(g)
+	entity_add_physics(g, h1, Physics_Component{pos = p1, vel = v1, mass = m1, radius = 0.15})
+	entity_add_body(g, h1, Body_Component{tier = .Comet})
 
-	idx1 := u32(0)
-	idx2 := u32(1)
-	h1 := Entity_Handle {
-		idx = idx1,
-		gen = g.entities[idx1].gen,
-	}
-	h2 := Entity_Handle {
-		idx = idx2,
-		gen = g.entities[idx2].gen,
-	}
+	h2 := entity_create(g)
+	entity_add_physics(g, h2, Physics_Component{pos = p2, vel = v2, mass = m2, radius = 0.15})
+	entity_add_body(g, h2, Body_Component{tier = .Comet})
+
+	idx1 := h1.idx
+	idx2 := h2.idx
 
 	e0 :=
 		0.5 * m1 * linalg.dot(v1, v1) +
@@ -199,12 +156,12 @@ test_sys_physics_two_body_nbody_gravity :: proc(t: ^testing.T) {
 
 	testing.expect(
 		t,
-		g.entities[idx1].acc.x > 0.0 && g.entities[idx1].vel.x > 0.0,
+		g.entities[idx1].physics.acc.x > 0.0 && g.entities[idx1].physics.vel.x > 0.0,
 		"heavy body should accelerate toward lighter body",
 	)
 	testing.expect(
 		t,
-		g.entities[idx2].acc.x < 0.0 && g.entities[idx2].vel.x < 0.0,
+		g.entities[idx2].physics.acc.x < 0.0 && g.entities[idx2].physics.vel.x < 0.0,
 		"lighter body should accelerate toward heavy body",
 	)
 
@@ -212,10 +169,10 @@ test_sys_physics_two_body_nbody_gravity :: proc(t: ^testing.T) {
 	for _ in 0 ..< 1800 {
 		sys_physics(g)
 		sys_lifecycle(g)
-		pos1 := g.entities[idx1].pos
-		pos2 := g.entities[idx2].pos
-		vel1 := g.entities[idx1].vel
-		vel2 := g.entities[idx2].vel
+		pos1 := g.entities[idx1].physics.pos
+		pos2 := g.entities[idx2].physics.pos
+		vel1 := g.entities[idx1].physics.vel
+		vel2 := g.entities[idx2].physics.vel
 		e :=
 			0.5 * m1 * linalg.dot(vel1, vel1) +
 			0.5 * m2 * linalg.dot(vel2, vel2) -
@@ -229,10 +186,10 @@ test_sys_physics_two_body_nbody_gravity :: proc(t: ^testing.T) {
 		"orbiting pair should remain alive",
 	)
 
-	pos1 := g.entities[idx1].pos
-	pos2 := g.entities[idx2].pos
-	vel1 := g.entities[idx1].vel
-	vel2 := g.entities[idx2].vel
+	pos1 := g.entities[idx1].physics.pos
+	pos2 := g.entities[idx2].physics.pos
+	vel1 := g.entities[idx1].physics.vel
+	vel2 := g.entities[idx2].physics.vel
 
 	momentum := m1 * vel1 + m2 * vel2
 	com := (m1 * pos1 + m2 * pos2) / total_mass
@@ -249,16 +206,10 @@ test_sys_physics_coincident_bodies_safe :: proc(t: ^testing.T) {
 
 	game_init_state(g)
 	g.dt = 1.0 / 120.0
-	body_spawn(g, .Comet, {6.0, 0.0}, {0.0, 0.0})
-	body_spawn(g, .Comet, {6.0, 0.0}, {0.0, 0.0})
-	body_spawn(g, .Comet, {6.0, 1e-7}, {0.0, 0.0})
-	sys_lifecycle(g)
-
-	first_idx := g.entities_count - 3
 	handles := [3]Entity_Handle {
-		{idx = first_idx + 0, gen = g.entities[first_idx + 0].gen},
-		{idx = first_idx + 1, gen = g.entities[first_idx + 1].gen},
-		{idx = first_idx + 2, gen = g.entities[first_idx + 2].gen},
+		body_spawn(g, .Comet, {6.0, 0.0}, {0.0, 0.0}),
+		body_spawn(g, .Comet, {6.0, 0.0}, {0.0, 0.0}),
+		body_spawn(g, .Comet, {6.0, 1e-7}, {0.0, 0.0}),
 	}
 
 	for _ in 0 ..< 10 {
@@ -268,12 +219,12 @@ test_sys_physics_coincident_bodies_safe :: proc(t: ^testing.T) {
 
 	for h in handles {
 		testing.expect(t, entity_is_alive(g, h), "coincident bodies should remain alive")
-		e := g.entities[h.idx]
-		testing.expect(t, !math.is_nan(e.pos.x) && !math.is_inf(e.pos.x), "pos.x must be finite")
-		testing.expect(t, !math.is_nan(e.pos.y) && !math.is_inf(e.pos.y), "pos.y must be finite")
-		testing.expect(t, !math.is_nan(e.vel.x) && !math.is_inf(e.vel.x), "vel.x must be finite")
-		testing.expect(t, !math.is_nan(e.vel.y) && !math.is_inf(e.vel.y), "vel.y must be finite")
-		testing.expect(t, !math.is_nan(e.acc.x) && !math.is_inf(e.acc.x), "acc.x must be finite")
-		testing.expect(t, !math.is_nan(e.acc.y) && !math.is_inf(e.acc.y), "acc.y must be finite")
+		p := g.entities[h.idx].physics
+		testing.expect(t, !math.is_nan(p.pos.x) && !math.is_inf(p.pos.x), "pos.x must be finite")
+		testing.expect(t, !math.is_nan(p.pos.y) && !math.is_inf(p.pos.y), "pos.y must be finite")
+		testing.expect(t, !math.is_nan(p.vel.x) && !math.is_inf(p.vel.x), "vel.x must be finite")
+		testing.expect(t, !math.is_nan(p.vel.y) && !math.is_inf(p.vel.y), "vel.y must be finite")
+		testing.expect(t, !math.is_nan(p.acc.x) && !math.is_inf(p.acc.x), "acc.x must be finite")
+		testing.expect(t, !math.is_nan(p.acc.y) && !math.is_inf(p.acc.y), "acc.y must be finite")
 	}
 }
